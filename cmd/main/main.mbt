@@ -29,6 +29,22 @@ async fn save_new(path : String, data : String) -> Unit {
 }
 
 ///|
+/// A journal produced by the CLI must be executable by the same CLI.
+/// Canonicalization can increase file size even without adding any data.
+async fn save_plan(path : String, plan : @repair.Journal) -> Unit {
+  guard @utf8.encode(plan.output_text[:]).length().to_int64() <= max_input else {
+    fail(
+      "Repaired output exceeds 4 MiB limit; cannot create an applicable journal",
+    )
+  }
+  let encoded = @repair.journal_json(plan)
+  guard @utf8.encode(encoded[:]).length().to_int64() <= max_journal else {
+    fail("Journal exceeds configured size limit")
+  }
+  save_new(path, encoded)
+}
+
+///|
 fn usage() -> String {
   "csv-repair-journal\n  check INPUT.csv RULES.json\n  plan INPUT.csv RULES.json NEW.journal.json\n  select JOURNAL.json trim-only|deduplicate-only|all|neither NEW.journal.json\n  apply INPUT.csv JOURNAL.json NEW.csv\n  undo CLEANED.csv JOURNAL.json RESTORED.csv\nUTF-8 only; output paths must not exist. Keep journals private: they contain original and repaired data."
 }
@@ -53,11 +69,7 @@ async fn run(args : ArrayView[String]) -> Int32 {
         read_utf8(input, max_input),
         @repair.read_rules(read_utf8(rules_path, 1048576)),
       )
-      let encoded = @repair.journal_json(p)
-      guard @utf8.encode(encoded[:]).length().to_int64() <= max_journal else {
-        fail("Journal exceeds configured size limit")
-      }
-      save_new(journal, encoded)
+      save_plan(journal, p)
       println(@repair.summary(p))
       0
     }
@@ -74,11 +86,7 @@ async fn run(args : ArrayView[String]) -> Int32 {
           )
       }
       let p = @repair.select_repairs(source, trim~, deduplicate~)
-      let encoded = @repair.journal_json(p)
-      guard @utf8.encode(encoded[:]).length().to_int64() <= max_journal else {
-        fail("Journal exceeds configured size limit")
-      }
-      save_new(output, encoded)
+      save_plan(output, p)
       println(@repair.summary(p))
       0
     }
@@ -86,7 +94,7 @@ async fn run(args : ArrayView[String]) -> Int32 {
       let plan = @repair.read_journal(read_utf8(journal, max_journal))
       let result = @repair.apply(read_utf8(input, max_input), plan)
       guard @utf8.encode(result[:]).length().to_int64() <= max_input else {
-        fail("Repaired output exceeds input limit")
+        fail("Repaired output exceeds 4 MiB limit")
       }
       save_new(output, result)
       println("Applied verified journal to new file")
