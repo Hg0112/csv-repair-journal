@@ -43,6 +43,10 @@ to the original synthetic fixture. The [GitHub CI run](https://github.com/Hg0112
 completed successfully (16 unit tests and CLI integration checks). These are
 technical verification results, not competition acceptance.
 
+The selection feature below is in the 0.2.0 development source; it is not in
+the published 0.1.0 package. The 0.2.0 source passed 19 local unit tests and
+CLI integration checks; it has not been published to Mooncakes.
+
 ## Workflow
 
 ```bash
@@ -53,6 +57,27 @@ moon run cmd/main -- apply fixtures/synthetic.csv example.journal.json example.c
 moon run cmd/main -- undo example.cleaned.csv example.journal.json example.restored.csv
 cmp fixtures/synthetic.csv example.restored.csv
 ```
+
+### Optional: approve repair types after review
+
+A reviewer can keep only selected repair categories from an already verified
+journal, without editing the rules or trusting hand-edited audit records:
+
+```bash
+moon run cmd/main -- select example.journal.json trim-only approved.journal.json
+moon run cmd/main -- apply fixtures/synthetic.csv approved.journal.json approved.cleaned.csv
+moon run cmd/main -- undo approved.cleaned.csv approved.journal.json approved.restored.csv
+cmp fixtures/synthetic.csv approved.restored.csv
+```
+
+Modes: `trim-only`, `deduplicate-only`, `all`, `neither`. The command verifies the
+original journal, restricts (never expands) its allowed repair types, recalculates
+from the original CSV and writes a new independently verified journal. For example,
+if two rows only become duplicates after trimming, choosing deduplication alone
+will **not** remove them. Validation rules remain active. Review the new journal
+before applying it; even `neither` can canonicalize CSV syntax and line endings.
+Selection is by entire repair type, not by individual row or cell. Use the actual
+selected journal for undo, not the original plan containing different repairs.
 
 Every output path must be new (exclusive file creation). `check` returns 2
 if findings exist, 0 if clean, and 1 on error; `plan` returns 0 when a
@@ -104,7 +129,7 @@ See [related work](RELATED_WORK.md) for what we checked and the considerable
 overlap. The documented comparisons do not prove nobody else has a similar
 implementation or that a competition reviewer will accept this scope.
 
-Possible later work: approving individual operations; compact byte-span
+Possible later work: approving individual row or cell operations; compact byte-span
 journals rather than full snapshots; bounded streaming; authenticated hashes;
 atomic output via temporary file. None is implemented yet.
 

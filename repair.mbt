@@ -211,6 +211,28 @@ fn verify(journal : Journal) -> Unit raise RepairError {
 }
 
 ///|
+/// Restrict a verified plan to the repair types approved by the reviewer.
+/// Diagnostics remain active. Recompute from the original text because
+/// declining trimming may change which rows count as duplicates.
+pub fn select_repairs(
+  journal : Journal,
+  trim~ : Bool,
+  deduplicate~ : Bool,
+) -> Journal raise RepairError {
+  verify(journal)
+  let selected = {
+    ..journal.rules,
+    trim: if trim {
+      journal.rules.trim
+    } else {
+      []
+    },
+    deduplicate: deduplicate && journal.rules.deduplicate,
+  }
+  plan(journal.source_text, selected)
+}
+
+///|
 pub fn apply(source : String, journal : Journal) -> String raise RepairError {
   verify(journal)
   if source != journal.source_text {

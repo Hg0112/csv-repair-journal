@@ -192,3 +192,47 @@ test "audit log preserves physical line locations after multiline" {
   let p = plan("id,name,count\r\n1,\"line\n name\",bad\r\n2,,2\r\n", rules())
   assert_eq(p.issues.map(fn(issue) { issue.line }), [2, 4])
 }
+
+///|
+test "selection recomputes duplicates against originally untrimmed cells" {
+  let input = "id,name,count\n1, A ,1\n1,A,1\n1,A,1"
+  let p = plan(input, rules())
+  let trim_only = select_repairs(p, trim=true, deduplicate=false)
+  let dedup_only = select_repairs(p, trim=false, deduplicate=true)
+  let neither = select_repairs(p, trim=false, deduplicate=false)
+  assert_eq(trim_only.output_rows, 3)
+  assert_eq(trim_only.output_text, "id,name,count\n1,A,1\n1,A,1\n1,A,1\n")
+  assert_eq(dedup_only.output_rows, 2)
+  assert_eq(dedup_only.output_text, "id,name,count\n1, A ,1\n1,A,1\n")
+  assert_eq(neither.output_rows, 3)
+  assert_eq(neither.output_text, input + "\n")
+  assert_eq(select_repairs(p, trim=true, deduplicate=true), p)
+  assert_eq(undo(apply(input, dedup_only), dedup_only), input)
+  assert_eq(undo(apply(input, trim_only), trim_only), input)
+}
+
+///|
+test "selection cannot expand a plan and retains validation rules" {
+  let input = "id,name,count\n1,,bad\n1,,bad\n"
+  let original = plan(input, { ..rules(), trim: [], deduplicate: false, })
+  let p = select_repairs(original, trim=true, deduplicate=true)
+  assert_eq(p, original)
+  assert_eq(p.issues.map(fn(issue) { issue.code }), [
+    "required", "integer", "required", "integer", "duplicate",
+  ])
+}
+
+///|
+test "selection rejects altered journal before replanning" {
+  let p = plan("id,name,count\n1, A ,1\n", rules())
+  assert_true(
+    try {
+      ignore(
+        select_repairs({ ..p, output_rows: 99, }, trim=true, deduplicate=false),
+      )
+      false
+    } catch {
+      Invalid(_) => true
+    },
+  )
+}
