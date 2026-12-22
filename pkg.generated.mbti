@@ -1,0 +1,79 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "Hg0112/csv-repair-journal"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn apply(String, Journal) -> String raise RepairError
+
+pub fn journal_json(Journal) -> String
+
+pub fn parse_csv(String) -> Array[CsvRow] raise RepairError
+
+pub fn plan(String, Rules) -> Journal raise RepairError
+
+pub fn read_journal(String) -> Journal raise
+
+pub fn read_rules(String) -> Rules raise
+
+pub fn summary(Journal) -> String
+
+pub fn undo(String, Journal) -> String raise RepairError
+
+pub fn write_csv(Array[Array[String]]) -> String
+
+// Errors
+pub suberror RepairError {
+  Invalid(String)
+}
+
+// Types and methods
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct Change {
+  line : Int32
+  code : String
+  column : String
+  before : Array[String]
+  after : Array[String]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct CsvRow {
+  line : Int32
+  fields : Array[String]
+}
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct Issue {
+  line : Int32
+  code : String
+  column : String
+  detail : String
+}
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct Journal {
+  version : Int32
+  rules : Rules
+  source_text : String
+  output_text : String
+  input_rows : Int32
+  output_rows : Int32
+  issues : Array[Issue]
+  changes : Array[Change]
+}
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct Rules {
+  required : Array[String]
+  integer : Array[String]
+  trim : Array[String]
+  deduplicate : Bool
+}
+
+// Type aliases
+
+// Traits

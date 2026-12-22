@@ -1,0 +1,95 @@
+# CSV Repair Journal
+
+A reversible CSV cleanup experiment for **local files**, implemented in MoonBit.
+Traditional validation finds bad rows. This workflow separates inspection,
+confirmation, execution and rollback, so cleanup never silently overwrites the
+only copy of a dataset. This is a working engineering prototype, not an accepted
+competition project or a claim that the package is unique in the ecosystem.
+
+## Install / verify locally
+
+The prototype was developed with moon 0.1.20261207 and moonc 1.0.0-rc2.
+Get the official compiler from <https://www.moonbitlang.com/download/> and
+check its SHA-256 per the official download instructions. Then:
+
+```bash
+moon check --target native --deny-warn
+moon test --target native
+moon build --target native
+bash scripts/test-cli.sh
+```
+
+No external MoonBit module dependency. Linux native was tested; other OSes
+and backends have not been verified. The project is not yet published on Mooncakes.
+
+**Module name**: `Hg0112/csv-repair-journal`. Source repository:
+<https://github.com/Hg0112/csv-repair-journal>. The source is made available
+under the MIT license (see [LICENSE](LICENSE)). This module name follows the
+GitHub account name; registry ownership and availability are not yet verified.
+
+## Workflow
+
+```bash
+moon run cmd/main -- check fixtures/synthetic.csv fixtures/rules.json
+moon run cmd/main -- plan fixtures/synthetic.csv fixtures/rules.json example.journal.json
+# Review the printed structured issue/change log and the journal locally first.
+moon run cmd/main -- apply fixtures/synthetic.csv example.journal.json example.cleaned.csv
+moon run cmd/main -- undo example.cleaned.csv example.journal.json example.restored.csv
+cmp fixtures/synthetic.csv example.restored.csv
+```
+
+Every output path must be new (exclusive file creation). `check` returns 2
+if findings exist, 0 if clean, and 1 on error; `plan` returns 0 when a
+journal is produced, even if unresolved findings remain. The only repairs
+currently supported are **explicitly selected whitespace trimming and
+optional exact-row deduplication after trimming**, plus canonical CSV
+serialization; missing values, integer problems and irregular-width rows are
+reported and retained. The first equivalent row is kept. It cannot infer
+business values, normalize IDs, fix malformed CSV syntax or silently discard
+width-mismatched rows. Row references are original physical start lines,
+including rows containing newlines. Signed ASCII integers are lexical checks,
+not number conversion or range validation.
+
+Rules JSON flags:
+- `required`: nonblank columns.
+- `integer`: ASCII decimal digits with optional leading +/-; empty values
+  are allowed unless also marked required.
+- `trim`: columns eligible for whitespace trim.
+- `deduplicate`: whether to remove duplicate rows (after selected trims).
+
+The parser accepts UTF-8 BOM, quote escaping, embedded comma and line
+breaks, CR/LF/CRLF, trailing fields, and Unicode. It rejects malformed quoting
+and NUL. Output is canonical CSV with LF separators; originals are preserved
+in the journal exactly, so undo restores UTF-8 bytes including BOM and CRLF.
+
+### The value of a verified repair journal
+
+A journal includes the original and canonical cleaned UTF-8 text, rules,
+counts, source row locations, diagnostics and before/after repair records.
+Apply and undo independently recompute the plan, verify it matches the
+journal, and require source/current text to match exactly. If a data file is
+edited or the recorded plan is inconsistent, execution is refused. It is not
+a digital signature or authenticated audit trail: a person who recomputes an
+entire forged journal can create a consistent replacement. Journal privacy
+matters: **it contains the entire original dataset**, not merely counts or
+hashes. Never put real or sensitive data in a public repo. Size limits: inputs
+4 MiB, rule files 1 MiB, journals 64 MiB. Full-buffer design, not for huge or
+hostile files or multi-user services.
+
+### Ecosystem positioning / unresolved work
+
+Existing packages already address many CSV workflows. The narrow point of this
+experiment is deterministic preparation of a **separate repair journal** from
+one source CSV plus explicit rules, precondition-checked apply and exact UTF-8
+rollback (including original BOM and line endings). It is not a new parser,
+general validation/quality scoring system, cross-table validator, keyed snapshot
+diff, collaborative CSV merge, or generic operational transformation engine.
+See [related work](RELATED_WORK.md) for what we checked and the considerable
+overlap. The documented comparisons do not prove nobody else has a similar
+implementation or that a competition reviewer will accept this scope.
+
+Possible later work: approving individual operations; compact byte-span
+journals rather than full snapshots; bounded streaming; authenticated hashes;
+atomic output via temporary file. None is implemented yet.
+
+Only synthetic fixture data is included.
