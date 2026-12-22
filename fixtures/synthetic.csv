@@ -1,0 +1,6 @@
+id,name,count,note
+1, Alice ,12,"comma, here"
+1,Alice,12,"comma, here"
+2,,bad,"multiline
+and ""quotes"""
+3,Bob,5
