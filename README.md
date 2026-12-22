@@ -114,7 +114,11 @@ a digital signature or authenticated audit trail: a person who recomputes an
 entire forged journal can create a consistent replacement. Journal privacy
 matters: **it contains the entire original dataset**, not merely counts or
 hashes. Never put real or sensitive data in a public repo. Size limits: inputs
-4 MiB, rule files 1 MiB, journals 64 MiB. Full-buffer design, not for huge or
+4 MiB (both original and repaired CSV), rule files 1 MiB, journals 64 MiB.
+Canonical serialization can add bytes, even just the final newline. Both `plan`
+and `select` reject a repaired result above 4 MiB before creating any journal;
+this avoids producing a plan that the CLI would later refuse to apply or undo.
+Exactly 4 MiB is allowed. Split large datasets outside this CLI if necessary. Full-buffer design, not for huge or
 hostile files or multi-user services.
 
 ### Ecosystem positioning / unresolved work
