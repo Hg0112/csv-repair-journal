@@ -1,6 +1,6 @@
 name = "Hg0112/csv-repair-journal"
 
-version = "0.1.0"
+version = "0.2.0"
 
 preferred_target = "native"
 

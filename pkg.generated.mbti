@@ -19,6 +19,8 @@ pub fn read_journal(String) -> Journal raise
 
 pub fn read_rules(String) -> Rules raise
 
+pub fn select_repairs(Journal, trim~ : Bool, deduplicate~ : Bool) -> Journal raise RepairError
+
 pub fn summary(Journal) -> String
 
 pub fn undo(String, Journal) -> String raise RepairError
