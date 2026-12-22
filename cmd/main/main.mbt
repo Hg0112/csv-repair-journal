@@ -30,7 +30,7 @@ async fn save_new(path : String, data : String) -> Unit {
 
 ///|
 fn usage() -> String {
-  "csv-repair-journal\n  check INPUT.csv RULES.json\n  plan INPUT.csv RULES.json NEW.journal.json\n  apply INPUT.csv JOURNAL.json NEW.csv\n  undo CLEANED.csv JOURNAL.json RESTORED.csv\nUTF-8 only; output paths must not exist. Keep journals private: they contain original and repaired data."
+  "csv-repair-journal\n  check INPUT.csv RULES.json\n  plan INPUT.csv RULES.json NEW.journal.json\n  select JOURNAL.json trim-only|deduplicate-only|all|neither NEW.journal.json\n  apply INPUT.csv JOURNAL.json NEW.csv\n  undo CLEANED.csv JOURNAL.json RESTORED.csv\nUTF-8 only; output paths must not exist. Keep journals private: they contain original and repaired data."
 }
 
 ///|
@@ -58,6 +58,27 @@ async fn run(args : ArrayView[String]) -> Int32 {
         fail("Journal exceeds configured size limit")
       }
       save_new(journal, encoded)
+      println(@repair.summary(p))
+      0
+    }
+    ["select", journal, mode, output] => {
+      let source = @repair.read_journal(read_utf8(journal, max_journal))
+      let (trim, deduplicate) = match mode {
+        "trim-only" => (true, false)
+        "deduplicate-only" => (false, true)
+        "all" => (true, true)
+        "neither" => (false, false)
+        _ =>
+          fail(
+            "Select mode must be trim-only, deduplicate-only, all or neither",
+          )
+      }
+      let p = @repair.select_repairs(source, trim~, deduplicate~)
+      let encoded = @repair.journal_json(p)
+      guard @utf8.encode(encoded[:]).length().to_int64() <= max_journal else {
+        fail("Journal exceeds configured size limit")
+      }
+      save_new(output, encoded)
       println(@repair.summary(p))
       0
     }
