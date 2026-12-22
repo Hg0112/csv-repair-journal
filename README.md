@@ -20,12 +20,28 @@ bash scripts/test-cli.sh
 ```
 
 No external MoonBit module dependency. Linux native was tested; other OSes
-and backends have not been verified. The project is not yet published on Mooncakes.
+and backends have not been verified. The public Mooncakes release is
+[0.1.0](https://mooncakes.io/docs/Hg0112/csv-repair-journal@0.1.0).
 
 **Module name**: `Hg0112/csv-repair-journal`. Source repository:
 <https://github.com/Hg0112/csv-repair-journal>. The source is made available
-under the MIT license (see [LICENSE](LICENSE)). This module name follows the
-GitHub account name; registry ownership and availability are not yet verified.
+under the MIT license (see [LICENSE](LICENSE)).
+
+Public registry installation was independently tested in an isolated Linux
+installation directory:
+
+```bash
+moon install Hg0112/csv-repair-journal/cmd/main@0.1.0 --bin ./bin
+./bin/main plan fixtures/synthetic.csv fixtures/rules.json example.journal.json
+./bin/main apply fixtures/synthetic.csv example.journal.json example.cleaned.csv
+./bin/main undo example.cleaned.csv example.journal.json example.restored.csv
+cmp fixtures/synthetic.csv example.restored.csv
+```
+
+The downloaded module built successfully; the restored file was byte-identical
+to the original synthetic fixture. The [GitHub CI run](https://github.com/Hg0112/csv-repair-journal/actions/runs/51100622130)
+completed successfully (16 unit tests and CLI integration checks). These are
+technical verification results, not competition acceptance.
 
 ## Workflow
 
