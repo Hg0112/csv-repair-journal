@@ -1,0 +1,35 @@
+name: local-prototype-check
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch and verify official compiler archive
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/moon-sdk"
+          cd "$RUNNER_TEMP"
+          curl -fsSLo moonbit-linux-x86_64.tar.gz https://cli.moonbitlang.com/binaries/latest/moonbit-linux-x86_64.tar.gz
+          curl -fsSLo moonbit-linux-x86_64.tar.gz.sha256 https://cli.moonbitlang.com/binaries/latest/moonbit-linux-x86_64.tar.gz.sha256
+          sha256sum -c moonbit-linux-x86_64.tar.gz.sha256
+          tar -xzf moonbit-linux-x86_64.tar.gz -C moon-sdk --no-same-owner
+          mkdir -p moon-sdk/lib
+          curl -fsSLo core-latest.tar.gz https://cli.moonbitlang.com/cores/core-latest.tar.gz
+          tar -xzf core-latest.tar.gz -C moon-sdk/lib --no-same-owner
+          chmod u+x moon-sdk/bin/* moon-sdk/bin/internal/tcc
+          export MOON_HOME="$RUNNER_TEMP/moon-sdk"
+          export PATH="$MOON_HOME/bin:$PATH"
+          moon -C "$MOON_HOME/lib/core" bundle --warn-list -a --all
+          moon -C "$MOON_HOME/lib/core" bundle --warn-list -a --target wasm-gc --quiet
+          echo "MOON_HOME=$MOON_HOME" >> "$GITHUB_ENV"
+          echo "$MOON_HOME/bin" >> "$GITHUB_PATH"
+      - name: Check, test, build and run integration tests
+        run: |
+          moon version --all
+          moon check --target native --deny-warn
+          moon test --target native
+          moon build --target native
+          bash scripts/test-cli.sh
