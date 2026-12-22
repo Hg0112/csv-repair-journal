@@ -21,3 +21,20 @@ if moon run cmd/main -- apply fixtures/synthetic.csv "$tmp/journal.json" "$tmp/o
 fi
 cmp "$tmp/clean.csv" "$tmp/overwritten.csv"
 echo 'CLI byte restoration, BOM preservation, stale-source rejection and existing-output protection passed.'
+
+# Review workflow: only accept trimming, not duplicate removal.
+moon run cmd/main -- select "$tmp/journal.json" trim-only "$tmp/selected.json" > "$tmp/selected.report.json"
+moon run cmd/main -- apply fixtures/synthetic.csv "$tmp/selected.json" "$tmp/selected.csv"
+moon run cmd/main -- undo "$tmp/selected.csv" "$tmp/selected.json" "$tmp/selected.restored.csv"
+cmp fixtures/synthetic.csv "$tmp/selected.restored.csv"
+if cmp -s "$tmp/clean.csv" "$tmp/selected.csv"; then
+  echo 'trim-only selection should retain duplicate rows' >&2; exit 1
+fi
+if moon run cmd/main -- select "$tmp/journal.json" invalid "$tmp/invalid.json"; then
+  echo 'invalid mode unexpectedly succeeded' >&2; exit 1
+fi
+test ! -e "$tmp/invalid.json"
+if moon run cmd/main -- select "$tmp/journal.json" trim-only "$tmp/selected.json"; then
+  echo 'selection overwrote existing journal' >&2; exit 1
+fi
+echo 'Selective repair approval, exact rollback and invalid-mode handling passed.'
